@@ -1,4 +1,4 @@
-# Qui parle ?
+# Ouï-dire
 
 Mon idée était d'avoir un petit outil me permettant d'être alerte sur ce qui est dit dans le bureau quand je suis en train de travailler en écoutant de la musique au casque. Ce petit outil pour Linux (testé sur Linux Mint 22 / Cinnamon) signale que quelqu'un est en train de parler autour de soi.
 
@@ -17,12 +17,12 @@ Prérequis : PipeWire (ou PulseAudio) avec `parec`, `pacat` et `pactl`, Python 3
 et XApp (présents d'origine sur Linux Mint), numpy.
 
 ```bash
-git clone https://github.com/jyhere/qui-parle.git
-cd qui-parle
+git clone https://github.com/jyhere/oui-dire.git
+cd oui-dire
 ./install.sh
 ```
 
-Le script prépare l'environnement Python et ajoute **Qui parle ?** (avec son icône micro) au menu
+Le script prépare l'environnement Python et ajoute **Ouï-dire** (avec son icône micro) au menu
 des applications. Il n'a pas besoin des droits administrateur : tout est installé pour
 l'utilisateur courant.
 
@@ -34,7 +34,7 @@ l'utilisateur courant.
 
 L'entrée de menu pointe vers le dossier cloné : si vous le déplacez, relancez `./install.sh`.
 
-Pour lancer l'outil sans passer par le menu : `.venv/bin/python qui_parle.py`
+Pour lancer l'outil sans passer par le menu : `.venv/bin/python oui_dire.py`
 
 ## Utilisation
 
@@ -42,13 +42,15 @@ Une icône micro apparaît dans la barre des tâches.
 
 - **Clic gauche** : pause / reprise (en pause, le micro est libéré).
 - **Clic droit** : activation automatique, mode (signal seul ou signal + relais dans le casque),
-  sensibilité, volume des voix relayées, quitter.
+  sensibilité, volume des voix relayées, paramètres, quitter.
 
-Les réglages sont enregistrés dans `~/.config/qui-parle/config.json`. On peut y changer aussi
-la couleur (`color`), l'épaisseur (`thickness`) et le délai d'extinction (`release_s`) de la
-bordure, ou forcer un micro précis (`source`, nom donné par `pactl list short sources`).
+La fenêtre **Paramètres…** permet de choisir le micro écouté, ainsi que la couleur, l'épaisseur
+et le délai d'extinction de la bordure. La bordure y est affichée en aperçu et les changements
+s'appliquent immédiatement.
 
-Pour voir le score de voix en direct : `QUI_PARLE_DEBUG=1 .venv/bin/python qui_parle.py`
+Les réglages sont enregistrés dans `~/.config/oui-dire/config.json`.
+
+Pour voir le score de voix en direct : `OUI_DIRE_DEBUG=1 .venv/bin/python oui_dire.py`
 
 ## Limites
 

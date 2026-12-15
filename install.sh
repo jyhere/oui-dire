@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installe « Qui parle ? » pour l'utilisateur courant : environnement Python,
+# Installe « Ouï-dire » pour l'utilisateur courant : environnement Python,
 # entrée dans le menu des applications et, sur demande, lancement à l'ouverture de session.
 #
 #   ./install.sh               menu des applications seulement
@@ -8,8 +8,8 @@
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MENU="${XDG_DATA_HOME:-$HOME/.local/share}/applications/qui-parle.desktop"
-AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/qui-parle.desktop"
+MENU="${XDG_DATA_HOME:-$HOME/.local/share}/applications/oui-dire.desktop"
+AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/oui-dire.desktop"
 
 if [[ "${1:-}" == "--uninstall" ]]; then
     rm -f "$MENU" "$AUTOSTART"
@@ -26,9 +26,9 @@ desktop_entry() {
     cat <<ENTRY
 [Desktop Entry]
 Type=Application
-Name=Qui parle ?
+Name=Ouï-dire
 Comment=Signale par une bordure lumineuse qu'une voix est détectée
-Exec="$DIR/.venv/bin/python" "$DIR/qui_parle.py"
+Exec="$DIR/.venv/bin/python" "$DIR/oui_dire.py"
 Icon=audio-input-microphone
 Categories=Utility;
 Terminal=false

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qui parle ? — signale par une bordure lumineuse qu'une voix est détectée autour de soi.
+"""Ouï-dire — signale par une bordure lumineuse qu'une voix est détectée autour de soi.
 
 Écoute le micro intégré du portable, et peut relayer la voix captée dans le casque.
 """
@@ -23,10 +23,10 @@ from gi.repository import Gdk, Gio, GLib, Gtk, XApp  # noqa: E402
 
 from detector import FRAME_MS, Detector  # noqa: E402
 
-APP_ID = "io.github.jyhere.QuiParle"
+APP_ID = "io.github.jyhere.OuiDire"
 RATE = 16000
 FRAME_BYTES = RATE * FRAME_MS // 1000 * 2  # s16le mono
-CONFIG_PATH = os.path.join(GLib.get_user_config_dir(), "qui-parle", "config.json")
+CONFIG_PATH = os.path.join(GLib.get_user_config_dir(), "oui-dire", "config.json")
 
 DEFAULTS = {
     "source": "",            # vide = micro intégré détecté automatiquement
@@ -196,13 +196,13 @@ class Listener(threading.Thread):
     def listen(self, source):
         self.capture = subprocess.Popen(
             ["parec", f"--device={source}", "--format=s16le", f"--rate={RATE}", "--channels=1",
-             "--latency-msec=30", "--client-name=Qui parle ?", "--stream-name=Écoute"],
+             "--latency-msec=30", "--client-name=Ouï-dire", "--stream-name=Écoute"],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         )
         detector = Detector(release_s=self.cfg["release_s"])
         preroll = deque(maxlen=PREROLL_FRAMES)
         model = VoiceModel()
-        debug = os.environ.get("QUI_PARLE_DEBUG")
+        debug = os.environ.get("OUI_DIRE_DEBUG")
         while not self.stop_event.is_set():
             frame = self.capture.stdout.read(FRAME_BYTES)
             if len(frame) < FRAME_BYTES:
@@ -238,7 +238,7 @@ class Listener(threading.Thread):
         if self.playback is None or self.playback.poll() is not None:
             self.playback = subprocess.Popen(
                 ["pacat", "--playback", "--format=s16le", f"--rate={RATE}", "--channels=1",
-                 "--latency-msec=40", "--client-name=Qui parle ?", "--stream-name=Relais voix"],
+                 "--latency-msec=40", "--client-name=Ouï-dire", "--stream-name=Relais voix"],
                 stdin=subprocess.PIPE, stderr=subprocess.DEVNULL,
             )
         # Amplification automatique : une voix lointaine est ramenée au même niveau
@@ -369,6 +369,8 @@ class App(Gtk.Application):
         self.cfg = load_config()
         self.listener = None
         self.paused = False
+        self.settings = None
+        self.restart_timer = 0
         self.standby = False
         self.idle_polls = AUTO_GRACE_POLLS  # en mode auto, on démarre en veille
         self.speaking = False
@@ -382,7 +384,7 @@ class App(Gtk.Application):
         self.hold()
         self.border = Border(self.cfg)
         self.icon = XApp.StatusIcon()
-        self.icon.set_name("qui-parle")
+        self.icon.set_name("oui-dire")
         self.icon.connect("activate", self.on_icon_click)
         self.icon.set_secondary_menu(self.build_menu())
         self.update_listening()
@@ -439,8 +441,8 @@ class App(Gtk.Application):
 
     # --- interface --------------------------------------------------------
     def refresh(self):
-        if self.speaking and not self.paused:
-            self.border.show()
+        if (self.speaking and not self.paused) or self.settings:
+            self.border.show()  # visible aussi en aperçu, tant que les paramètres sont ouverts
         else:
             self.border.hide()
         if self.paused:
@@ -455,7 +457,7 @@ class App(Gtk.Application):
             mode = "signal + relais casque" if self.cfg["mode"] == "relais" else "signal visuel"
             icon, tip = "audio-input-microphone-symbolic", f"À l'écoute ({mode})"
         self.icon.set_icon_name(icon)
-        self.icon.set_tooltip_text(f"Qui parle ? — {tip}")
+        self.icon.set_tooltip_text(f"Ouï-dire — {tip}")
 
     def on_icon_click(self, _icon, button, _time):
         if button == 1:
@@ -497,6 +499,10 @@ class App(Gtk.Application):
         menu.append(volume)
         menu.append(Gtk.SeparatorMenuItem())
 
+        settings_item = Gtk.MenuItem(label="Paramètres…")
+        settings_item.connect("activate", lambda *_: self.open_settings())
+        menu.append(settings_item)
+
         quit_item = Gtk.MenuItem(label="Quitter")
         quit_item.connect("activate", lambda *_: self.on_quit())
         menu.append(quit_item)
@@ -527,6 +533,127 @@ class App(Gtk.Application):
         save_config(self.cfg)
         self.idle_polls = 0 if media_playing() else AUTO_GRACE_POLLS
         self.update_listening()
+
+    # --- fenêtre des paramètres ---------------------------------------------
+    def open_settings(self):
+        if self.settings:
+            self.settings.present()
+            return
+        win = Gtk.Window(title="Ouï-dire — Paramètres")
+        win.set_icon_name("audio-input-microphone")
+        win.set_resizable(False)
+        win.set_border_width(18)
+        win.set_position(Gtk.WindowPosition.CENTER)
+        grid = Gtk.Grid(column_spacing=14, row_spacing=12)
+        win.add(grid)
+
+        def add_row(row, text, widget, hint=None):
+            label = Gtk.Label(label=text, xalign=0)
+            grid.attach(label, 0, row, 1, 1)
+            widget.set_hexpand(True)
+            grid.attach(widget, 1, row, 1, 1)
+            if hint:
+                widget.set_tooltip_text(hint)
+                label.set_tooltip_text(hint)
+
+        mic = Gtk.ComboBoxText()
+        mic.append("", "Automatique (micro intégré)")
+        try:
+            sources = [s for s in pactl_json("list", "sources") if not s["name"].endswith(".monitor")]
+        except Exception:
+            sources = []
+        for source in sources:
+            mic.append(source["name"], source.get("description") or source["name"])
+        if self.cfg["source"] and self.cfg["source"] not in [s["name"] for s in sources]:
+            mic.append(self.cfg["source"], f"{self.cfg['source']} (indisponible)")
+        add_row(0, "Micro écouté", mic, "Le micro qui capte les voix de la pièce.")
+
+        color = Gtk.ColorButton(title="Couleur de la bordure")
+        add_row(1, "Couleur de la bordure", color)
+
+        thickness = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 4, 80, 1)
+        thickness.set_digits(0)
+        thickness.set_value_pos(Gtk.PositionType.RIGHT)
+        thickness.set_size_request(260, -1)
+        add_row(2, "Épaisseur (pixels)", thickness)
+
+        release = Gtk.SpinButton.new_with_range(0.5, 15, 0.5)
+        release.set_digits(1)
+        add_row(3, "Délai d'extinction (secondes)", release,
+                "Temps pendant lequel la bordure reste allumée après la dernière voix.")
+
+        note = Gtk.Label(xalign=0)
+        note.set_markup("<small>La bordure reste affichée en aperçu tant que cette fenêtre est ouverte.\n"
+                        "Les changements sont appliqués et enregistrés immédiatement.</small>")
+        note.get_style_context().add_class("dim-label")
+        grid.attach(note, 0, 4, 2, 1)
+
+        buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        reset = Gtk.Button(label="Valeurs par défaut")
+        close = Gtk.Button(label="Fermer")
+        buttons.pack_start(reset, False, False, 0)
+        buttons.pack_start(close, False, False, 0)
+        grid.attach(buttons, 0, 5, 2, 1)
+
+        def load():
+            mic.set_active_id(self.cfg["source"])
+            color.set_rgba(Gdk.RGBA(*self.cfg["color"], 1.0))
+            thickness.set_value(self.cfg["thickness"])
+            release.set_value(self.cfg["release_s"])
+
+        def changed(key, value, restart=False):
+            if self.cfg[key] == value:
+                return
+            self.cfg[key] = value
+            save_config(self.cfg)
+            if key == "thickness":
+                self.border.rebuild()
+            elif key == "color":
+                for strip in self.border.windows:
+                    strip.queue_draw()
+            if restart:
+                self.restart_listening_soon()
+
+        load()
+        mic.connect("changed", lambda w: changed("source", w.get_active_id() or "", restart=True))
+        color.connect("color-set", lambda w: changed(
+            "color", [round(c, 3) for c in (w.get_rgba().red, w.get_rgba().green, w.get_rgba().blue)]))
+        thickness.connect("value-changed", lambda w: changed("thickness", int(w.get_value())))
+        release.connect("value-changed", lambda w: changed("release_s", round(w.get_value(), 1), restart=True))
+
+        def on_reset(_button):
+            for key in ("source", "color", "thickness", "release_s"):
+                self.cfg[key] = DEFAULTS[key]
+            save_config(self.cfg)
+            load()
+            self.border.rebuild()
+            self.restart_listening_soon()
+
+        def on_close(*_):
+            self.settings = None
+            self.refresh()
+
+        reset.connect("clicked", on_reset)
+        close.connect("clicked", lambda *_: win.close())
+        win.connect("destroy", on_close)
+        self.settings = win
+        win.show_all()
+        self.refresh()
+
+    def restart_listening_soon(self):
+        """Relance l'écoute pour prendre en compte micro ou délai (regroupe les changements rapides)."""
+        if self.restart_timer:
+            GLib.source_remove(self.restart_timer)
+
+        def restart():
+            self.restart_timer = 0
+            if self.listener:
+                self.stop_listening()
+                self.start_listening()
+                self.refresh()
+            return False
+
+        self.restart_timer = GLib.timeout_add(600, restart)
 
     def on_quit(self):
         self.stop_listening()
