@@ -19,10 +19,22 @@ et XApp (présents d'origine sur Linux Mint), numpy.
 ```bash
 git clone https://github.com/jyhere/qui-parle.git
 cd qui-parle
-python3 -m venv --system-site-packages .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python qui_parle.py
+./install.sh
 ```
+
+Le script prépare l'environnement Python et ajoute **Qui parle ?** (avec son icône micro) au menu
+des applications. Il n'a pas besoin des droits administrateur : tout est installé pour
+l'utilisateur courant.
+
+| Commande | Effet |
+|---|---|
+| `./install.sh` | ajoute l'entrée au menu des applications |
+| `./install.sh --autostart` | idem, et lance l'outil à chaque ouverture de session |
+| `./install.sh --uninstall` | retire l'entrée du menu et le lancement automatique |
+
+L'entrée de menu pointe vers le dossier cloné : si vous le déplacez, relancez `./install.sh`.
+
+Pour lancer l'outil sans passer par le menu : `.venv/bin/python qui_parle.py`
 
 ## Utilisation
 
