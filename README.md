@@ -1,15 +1,15 @@
 # Qui parle ?
 
-Petit outil pour Linux (testé sur Linux Mint 22 / Cinnamon) qui signale, quand on travaille
-au casque, que quelqu'un est en train de parler autour de soi.
+Mon idée était d'avoir un petit outil me permettant d'être alerte sur ce qui est dit dans le bureau quand je suis en train de travailler en écoutant de la musique au casque. Ce petit outil pour Linux (testé sur Linux Mint 22 / Cinnamon) signale que quelqu'un est en train de parler autour de soi.
 
 - Écoute en continu le **micro intégré du portable** (pas celui du casque).
 - Affiche une **bordure lumineuse** sur le pourtour de chaque écran tant qu'une voix est détectée.
 - En option, **relaie la voix captée dans le casque**, amplifiée automatiquement.
 - En option, ne s'active **que lorsqu'un lecteur multimédia est en lecture** (YouTube Music, Spotify, VLC…).
 
-La détection de voix est faite en local par [Silero VAD](https://github.com/snakers4/silero-vad) :
-rien n'est enregistré ni envoyé où que ce soit.
+La détection de voix est faite en local par [Silero VAD](https://github.com/snakers4/silero-vad), c'est léger et rapide, et permet de distinguer la voix des autres bruits (testé avec les touches de clavier, bruit de chaise, toux du collègue... :D). 
+Aucune voix n'est stockée ni envoyée vers l'extérieur.
+
 
 ## Installation
 
